@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashwright</title>
+<meta name="claude:search" content="Automatic dashboard builder. Drop in a CSV, Excel or JSON file, or paste a table, and it works out what each column means, then picks the dashboard type, charts, headline numbers and filters by itself and says why. Builds a profit and loss from financial data and writes a report. People can ask questions in plain words, set goals, try what-if sliders, save named dashboards and export to PowerPoint, PDF, Excel or a picture. Light look with soft raised cards in navy, deep purple and one bright blue accent. Similar to Power BI, Tableau or an auto chart maker.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar-top">
+  <strong>Dashwright</strong>
+  <button class="btn main" id="paste-open">Add data</button>
+  <select id="sheet" aria-label="Sheet" hidden></select>
+  <span class="sp"></span>
+  <button class="btn" id="undo" hidden>Undo</button>
+  <button class="btn" id="lib-open">My dashboards</button>
+  <button class="btn" id="export-open">Export</button>
+  <div class="tabs" role="group" aria-label="View"><button id="v-dash" aria-pressed="true">Dashboard</button><button id="v-report" aria-pressed="false">Report</button><button id="v-what" aria-pressed="false" hidden>What if</button></div>
+</header>
+<div id="error" role="alert" hidden></div>
+<main>
+  <section class="head">
+    <p id="about"></p>
+    <input id="title" aria-label="Dashboard title" spellcheck="false">
+    <button id="goals-open">Goals and context</button>
+    <p id="doubt" hidden><span id="doubt-text"></span> <button id="doubt-open">Check how it was read</button></p>
+  </section>
+  <section id="ask" aria-label="Ask about this data" hidden>
+    <form id="ask-form"><label class="hide" for="ask-in">Ask about this data</label><input id="ask-in" placeholder="Ask about this data" autocomplete="off" maxlength="1000" enterkeyhint="send"><button class="btn main" id="ask-go">Ask</button>
+      <div id="chips" hidden></div></form>
+    <div id="answers"></div>
+  </section>
+  <button class="btn" id="f-toggle" aria-expanded="false" aria-controls="filters">Filter</button>
+  <section id="filters" aria-label="Filters"></section>
+  <section id="grid" aria-label="Charts"></section>
+  <section id="report" aria-label="Written report" hidden></section>
+  <section id="what" aria-label="What if" hidden></section>
+  <section id="advanced" aria-label="Advanced" hidden>
+    <button class="btn" id="adv-back">Back to dashboard</button>
+    <h1>Advanced</h1>
+    <div class="w-grid two">
+      <section class="card"><h2>Combine with another table</h2><p class="sub">Bring in targets, costs or another period. This dashboard stays as it is until you build the new one.</p>
+        <label for="j-pick">Another sheet or a saved dashboard</label><select id="j-pick"></select>
+        <label class="btn wide">Open a file<input id="j-file" type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xlsm" class="hide"></label>
+        <p id="j-say" role="status"></p><div id="j-out"></div></section>
+      <section class="card"><h2>Your own formulas</h2><p class="sub">For example [Profit] / [Customers]. Tap a column to add it.</p>
+        <form id="m-form"><label for="m-name">Name</label><input id="m-name" maxlength="60" autocomplete="off">
+        <label for="m-text">Formula</label><input id="m-text" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="m-cols"></div>
+        <label for="m-from">Work it out</label><select id="m-from"><option value="totals">From the totals (rates and averages)</option><option value="rows">Row by row, then add up (amounts)</option></select>
+        <label for="m-show">Show as</label><select id="m-show"><option value="number">Number</option><option value="money">Money</option><option value="pct">Percent</option></select>
+        <p id="m-say" role="status"></p><div class="acts"><button class="btn main" id="m-go" disabled>Add to dashboard</button></div></form>
+        <ul id="m-list"></ul></section>
+    </div>
+  </section>
+  <footer><button class="btn" id="built-open">How this was built</button></footer>
+</main>
+<dialog id="built"><form method="dialog"><h2>How this was built</h2>
+  <label for="type">Dashboard type</label><select id="type"></select><p id="type-why"></p>
+  <h3>Switched on for this data</h3><ul id="features"></ul>
+  <h3>How your columns were read</h3><p id="notes"></p>
+  <div class="scroll"><table id="cols"><thead><tr><th>Column</th><th>Used as</th><th>First values</th></tr></thead><tbody></tbody></table></div>
+  <div class="acts"><button type="button" class="btn" id="auto" hidden>Back to automatic</button><span class="sp"></span><button class="btn main">Done</button></div>
+</form></dialog>
+<div id="tip" hidden></div>
+<div id="drop" hidden><p>Drop the file to build a dashboard</p></div>
+<dialog id="paste"><form method="dialog"><h2>Add data</h2>
+  <label class="btn main wide">Open a file<input id="file" type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xlsm" class="hide"></label>
+  <p>Excel, CSV or JSON. It stays on this device unless you save the dashboard. If you ask Claude a question, Claude sees column names, group names and totals, not your rows.</p>
+  <label for="paste-text">Or paste cells, including the header row</label><textarea id="paste-text" rows="5"></textarea>
+  <label for="sample">Or try an example</label><select id="sample"></select>
+  <div class="acts"><button class="btn" value="no">Cancel</button><button class="btn main" id="paste-go" value="yes">Use pasted data</button></div>
+</form></dialog>
+<dialog id="goals"><form method="dialog"><h2>Goals and context</h2>
+  <p>Goals show on the dashboard and in the report, and decide what counts as good.</p>
+  <ul id="goal-list"></ul><button type="button" class="btn" id="goal-add">Add a goal</button>
+  <label for="notes-in">About this business</label><textarea id="notes-in" rows="4" maxlength="2000" placeholder="What it does, what matters now, anything unusual in this data"></textarea>
+  <p id="goals-note">Claude reads this, with names and totals, when you ask a question. Questions use your Claude usage.</p>
+  <div class="acts"><button class="btn" value="no">Cancel</button><button class="btn main" value="yes">Apply</button></div>
+</form></dialog>
+<dialog id="lib"><form method="dialog" id="lib-form"><h2>My dashboards</h2>
+  <label for="lib-name">Name</label><input id="lib-name" maxlength="120" autocomplete="off">
+  <div class="acts"><button type="button" class="btn main" id="lib-now">Save changes</button><button type="button" class="btn main" id="lib-save">Save</button></div>
+  <p id="lib-say" role="status"></p>
+  <ul id="lib-list"></ul><p id="lib-where"></p>
+  <div class="acts"><button class="btn" value="close">Close</button></div>
+</form></dialog>
+<dialog id="export"><form method="dialog"><h2>Export</h2>
+  <div id="ex-list"></div><p id="ex-say" role="status"></p>
+  <div class="acts"><button class="btn">Close</button></div>
+</form></dialog>
+<dialog id="edit"><form method="dialog"><h2 id="edit-title">Edit chart</h2>
+  <label for="e-m">Show</label><select id="e-m"></select>
+  <label for="e-agg">Worked out as</label><select id="e-agg"><option value="sum">Total</option><option value="avg">Average</option><option value="median">Median</option></select>
+  <label for="e-by">Along</label><select id="e-by"></select>
+  <label for="e-split">Split by</label><select id="e-split"></select>
+  <label for="e-type">Chart</label><select id="e-type"></select><p id="e-note"></p>
+  <div class="acts"><button class="btn" id="e-up" value="up">Move earlier</button><button class="btn" id="e-del" value="del">Remove</button><span class="sp"></span><button class="btn" value="no">Cancel</button><button class="btn main" value="yes">Apply</button></div>
+</form></dialog>
+<script src="reader.js"></script>
+<script src="engine.js"></script>
+<script src="charts.js"></script>
+<script src="report.js"></script>
+<script src="extras.js"></script>
+<script src="store.js"></script>
+<script src="export.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
